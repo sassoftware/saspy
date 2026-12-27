@@ -1938,7 +1938,7 @@ class SASsessionHTTP():
                     dts.append('D')
                 else:
                     length += " '"+colname+"'n 8"
-                    if df.dtypes[name] == 'bool':
+                    if pd.api.types.is_bool_dtype(df.dtypes[name]):
                         dts.append('B')
                     else:
                         dts.append('N')
