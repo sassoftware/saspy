@@ -25,6 +25,7 @@ import io
 import ssl
 import atexit
 import re
+import math
 
 import secrets
 import hashlib
@@ -1937,7 +1938,7 @@ class SASsessionHTTP():
                     dts.append('D')
                 else:
                     length += " '"+colname+"'n 8"
-                    if df.dtypes[name] == 'bool':
+                    if pd.api.types.is_bool_dtype(df.dtypes[name]):
                         dts.append('B')
                     else:
                         dts.append('N')
@@ -1980,26 +1981,25 @@ class SASsessionHTTP():
             row_num += 1
             card  = ""
             for col in range(ncols):
-                var = 'nan' if row[col] is None else str(row[col])
+                val     = row[col]
+                missing = pd.api.types.is_scalar(val) and pd.isna(val)
 
-                if   dts[col] == 'N' and var == 'nan':
-                    var = '.'
-                elif dts[col] == 'C':
-                    if  var == 'nan' or len(var) == 0:
-                        var = ' '+colsep
-                    elif len(var) == var.count(' '):
-                        var += colsep
+                if   dts[col] == 'C':
+                    var = "" if missing else str(val)
+                    if len(var) == var.count(' '):
+                        var = (var or ' ') + colsep
                     else:
                         if var.startswith(';;;;'):
                             var = ' '+var
                         var = var.replace(colsep, colrep)
+                elif missing:
+                    var = '.'
                 elif dts[col] == 'B':
-                    var = str(int(row[col]))
+                    var = str(int(val))
                 elif dts[col] == 'D':
-                    if var in ['nan', 'NaT', 'NaN']:
-                        var = '.'
-                    else:
-                        var = str(row[col].to_datetime64())[:26]
+                    var = str(val.to_datetime64())[:26]
+                elif dts[col] == 'N':
+                    var = str(val)
 
                 if embedded_newlines:
                     var = var.replace(LF, colrep).replace(CR, colrep)
@@ -2202,27 +2202,24 @@ class SASsessionHTTP():
             card  = ""
             for col in range(ncols):
                 val = columns_data[col][row_idx]
-                var = str(val) if val is not None else 'nan'
+                missing = val is None or (isinstance(val, float) and math.isnan(val))
 
-                if   dts[col] == 'N' and (var == 'nan' or val is None):
-                    var = '.'
-                elif dts[col] == 'C':
-                    if  var == 'nan' or val is None or len(var) == 0:
-                        var = ' '+colsep
-                    elif len(var) == var.count(' '):
-                        var += colsep
+                if   dts[col] == 'C':
+                    var = "" if missing else str(val)
+                    if len(var) == var.count(' '):
+                        var = (var or ' ') + colsep
                     else:
                         if var.startswith(';;;;'):
                             var = ' '+var
                         var = var.replace(colsep, colrep)
+                elif missing:
+                    var = '.'
                 elif dts[col] == 'B':
-                    var = str(int(val)) if val is not None else '.'
+                    var = str(int(val))
                 elif dts[col] == 'D':
-                    if val is None:
-                        var = '.'
-                    else:
-                        # Arrow timestamps come as Python datetime objects
-                        var = val.isoformat()[:26] if hasattr(val, 'isoformat') else str(val)[:26]
+                    var = val.isoformat()[:26] if hasattr(val, 'isoformat') else str(val)[:26]
+                elif dts[col] == 'N':
+                    var = str(val)
 
                 if embedded_newlines:
                     var = var.replace(LF, colrep).replace(CR, colrep)
