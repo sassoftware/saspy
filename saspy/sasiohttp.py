@@ -1997,7 +1997,7 @@ class SASsessionHTTP():
                 elif dts[col] == 'B':
                     var = str(int(val))
                 elif dts[col] == 'D':
-                    var = str(row[col].to_datetime64())[:26]
+                    var = str(val.to_datetime64())[:26]
                 elif dts[col] == 'N':
                     var = str(val)
 
